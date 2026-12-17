@@ -254,6 +254,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Security Searcher (opencode)
+    |--------------------------------------------------------------------------
+    |
+    | `php artisan synthera:security-search app/Services/CodingTools.php` runs
+    | the read-only `security-searcher` agent (.opencode/agents) through
+    | opencode over a starting file and a batch of others, and saves its
+    | findings as a Markdown report in `reports_path`. The model and provider
+    | are set in opencode.json (`agent.security-searcher.model`), or per run
+    | with --model. Unlike the chat, this sends the files to that provider.
+    |
+    */
+    'security_searcher' => [
+        'binary' => env('SYNTHERA_OPENCODE_BINARY', 'opencode'),
+        'agent' => 'security-searcher',
+        'project_path' => base_path(),
+        'reports_path' => storage_path('app/security-reports'),
+        'batch_limit' => (int) env('SYNTHERA_SECURITY_BATCH_LIMIT', 12),
+        'timeout' => (int) env('SYNTHERA_SECURITY_TIMEOUT', 1800),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Model Loading
     |--------------------------------------------------------------------------
     |

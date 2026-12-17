@@ -10,5 +10,10 @@
                 "boost:mcp"
             ]
         }
+    },
+    "agent": {
+        "security-searcher": {
+            "model": "openrouter/z-ai/glm-5.3"
+        }
     }
 }

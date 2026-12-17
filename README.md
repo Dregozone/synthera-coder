@@ -17,6 +17,7 @@ Synthera Coder is a self-hosted web application that runs as a **sibling directo
 - [Configuration](#configuration)
   - [Agent Setup: Soul, Guidelines & Instructions](#agent-setup-soul-guidelines--instructions)
   - [Web Docs: approved docs sites, read from snapshots](#web-docs-approved-docs-sites-read-from-snapshots)
+  - [Security Searcher: an opencode agent that reviews this project](#security-searcher-an-opencode-agent-that-reviews-this-project)
 - [Usage](#usage)
 - [Architecture](#architecture)
 - [Contributing](#contributing)
@@ -412,6 +413,35 @@ If your antivirus or a proxy re-signs HTTPS (the refresh then fails with `cURL e
 | "Make a Livewire component to create a post" in Agent mode | The agent calls SearchDocs ("create component"), reads `stubs/livewire-sfc`, proposes a `⚡create.blade.php` single-file component based on it, and the reply ends with `Source: https://livewire.laravel.com/docs/4.x/components`. |
 | Add `forms` to the `livewire` source's pages and **Refresh** it | `app/Ai/WebDocs/livewire/forms.md` appears and SearchDocs finds its sections. |
 | Add a site with base URL `http://…` or `https://192.168.1.5/` | Not saved: only public `https://` sites can be approved. |
+
+### Security Searcher: an opencode agent that reviews this project
+
+A periodic, deliberate security review of **this repository's own code**, run through [opencode](https://opencode.ai) with a hosted model. It is separate from the chat and, unlike it, **sends the reviewed files to the model's provider**, so run it only on code the team owns.
+
+- **The prompt** is `.opencode/agents/security-searcher.md`: a CTF-style brief (every exploitable weakness is a flag) that starts from one file, works through a batch, follows leads with read-only tools and writes a Markdown report: each finding with severity, `file:line`, input, exploit and fix.
+- **The agent is read-only.** It may only `read`, `glob`, `grep` and `list`; everything else (edits, the shell, the web, subagents, MCP tools such as Boost's tinker) is denied, and `.env`, `auth.json`, `*.pem` and `*.key` are never read. `opencode debug agent security-searcher` shows the resolved rules.
+- **The model and provider** are set in `opencode.json` (`agent.security-searcher.model`, default `openrouter/z-ai/glm-5.3`), or for one run with `--model`. Set up the provider's key once with `opencode auth login` (e.g. OpenRouter), and check model names with `opencode models openrouter`.
+
+| Option | Model (`--model`) | Price per 1M tokens (in / out) | Estimated cost per run |
+|---|---|---|---|
+| Best (default) | `openrouter/z-ai/glm-5.3` | about $0.07 / $1.40 on OpenRouter; $1.40 / $4.40 (cached in $0.26) on Z.ai directly | about $0.05–0.10 on OpenRouter; $0.20–0.65 on Z.ai directly |
+| Cheaper | `openrouter/z-ai/glm-5.3-flash` | about $0.04 / $0.18 | about $0.02 |
+
+The estimates assume a batch of 12 files (about 40k tokens, `--dry-run` prints the figure for yours), an agent that reads it and a few more files over several steps (some 300–400k input tokens in all, mostly cached) and a 10–20k token report. Listed prices differ between sources and change; after a run, `opencode stats` gives the real cost. Both options stay under $0.50 a run through OpenRouter; Z.ai's own API can go over it on a large batch.
+
+```bash
+# See which files would be reviewed, and their size, without calling the model
+php artisan synthera:security-search app/Services/CodingTools.php --dry-run
+
+# Review them: findings stream to the console and are saved to storage/app/security-reports/
+php artisan synthera:security-search app/Services/CodingTools.php
+
+# Hand-pick the batch, or use the cheaper model
+php artisan synthera:security-search routes/web.php --file=app/Services/AgentActionExecutor.php --file=app/Services/FileService.php
+php artisan synthera:security-search app/Services/CodingTools.php --model=openrouter/z-ai/glm-5.3-flash
+```
+
+Without `--file`, the batch is picked: the `App\…` classes the starting file imports, then the files the built-in `SecurityReview` patterns flag most, then the starting file's neighbours, up to `--limit` (default 12, `SYNTHERA_SECURITY_BATCH_LIMIT`). Reports are git-ignored: the person who ran the review reads them and turns real findings into issues.
 
 ### Loading the model only when it's used
 
